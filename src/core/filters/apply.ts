@@ -146,6 +146,28 @@ export const applyFilters = <T extends Table>(
                 }
             }
 
+            // Validate UUID format before sending to DB
+            if (category === 'uuid') {
+                const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+                const valuesToCheck = op === 'in'
+                    ? rawValue.split(',').map((v) => v.trim())
+                    : [rawValue];
+                const invalid = valuesToCheck.filter((v) => !UUID_REGEX.test(v));
+                if (invalid.length > 0) {
+                    errors.push(`Invalid UUID(s) for '${field}': ${invalid.join(', ')}`);
+                    continue;
+                }
+            }
+
+            // Validate date format before sending to DB
+            if (category === 'date') {
+                const d = new Date(rawValue);
+                if (isNaN(d.getTime())) {
+                    errors.push(`Invalid date for '${field}': ${rawValue}`);
+                    continue;
+                }
+            }
+
             const condition = applyOperator(col, op as FilterOperator, rawValue, category);
             if (condition) conditions.push(condition);
         }

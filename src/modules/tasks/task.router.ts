@@ -1,41 +1,66 @@
-import { Router } from 'express';
-import { validate } from '@/core/middleware/validate.js';
+import { Hono } from 'hono';
+import { zValidator } from '@/core/validate.js';
 import {
     createTaskSchema,
     updateTaskSchema,
     taskIdParamSchema,
     listTasksQuerySchema,
 } from '@/modules/tasks/task.schema.js';
-import * as taskController from '@/modules/tasks/task.controller.js';
+import { parseFilterParams } from '@/core/filters/index.js';
+import * as taskService from '@/modules/tasks/task.service.js';
 
-export const taskRouter = Router();
+export const taskRoutes = new Hono();
 
-taskRouter.get(
+// ─── List tasks ────────────────────────────────────────────────────
+taskRoutes.get('/', async (c) => {
+    const { filters, rest } = parseFilterParams(c.req.query());
+    const query = listTasksQuerySchema.parse(rest);
+    const result = await taskService.listTasks(query, filters);
+    return c.json({ success: true, data: result });
+});
+
+// ─── Get task by ID ────────────────────────────────────────────────
+taskRoutes.get(
+    '/:id',
+    zValidator('param', taskIdParamSchema),
+    async (c) => {
+        const { id } = c.req.valid('param');
+        const task = await taskService.getTaskById(id);
+        return c.json({ success: true, data: task });
+    },
+);
+
+// ─── Create task ───────────────────────────────────────────────────
+taskRoutes.post(
     '/',
-    validate({ query: listTasksQuerySchema }),
-    taskController.list,
+    zValidator('json', createTaskSchema),
+    async (c) => {
+        const input = c.req.valid('json');
+        const task = await taskService.createTask(input);
+        return c.json({ success: true, data: task }, 201);
+    },
 );
 
-taskRouter.get(
+// ─── Update task ───────────────────────────────────────────────────
+taskRoutes.patch(
     '/:id',
-    validate({ params: taskIdParamSchema }),
-    taskController.getById,
+    zValidator('param', taskIdParamSchema),
+    zValidator('json', updateTaskSchema),
+    async (c) => {
+        const { id } = c.req.valid('param');
+        const input = c.req.valid('json');
+        const task = await taskService.updateTask(id, input);
+        return c.json({ success: true, data: task });
+    },
 );
 
-taskRouter.post(
-    '/',
-    validate({ body: createTaskSchema }),
-    taskController.create,
-);
-
-taskRouter.patch(
+// ─── Delete task ───────────────────────────────────────────────────
+taskRoutes.delete(
     '/:id',
-    validate({ params: taskIdParamSchema, body: updateTaskSchema }),
-    taskController.update,
-);
-
-taskRouter.delete(
-    '/:id',
-    validate({ params: taskIdParamSchema }),
-    taskController.remove,
+    zValidator('param', taskIdParamSchema),
+    async (c) => {
+        const { id } = c.req.valid('param');
+        const task = await taskService.deleteTask(id);
+        return c.json({ success: true, data: task });
+    },
 );

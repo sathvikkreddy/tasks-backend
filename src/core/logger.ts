@@ -1,7 +1,7 @@
 import pino from 'pino';
 import { env } from '@/config/env.js';
 
-export const logger = pino({
+export const pinoLogger = pino({
     level: env.LOG_LEVEL,
     transport:
         env.NODE_ENV === 'development'
@@ -17,4 +17,4 @@ export const logger = pino({
 });
 
 export const createChildLogger = (context: Record<string, unknown>) =>
-    logger.child(context);
+    pinoLogger.child(context);

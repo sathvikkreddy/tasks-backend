@@ -55,9 +55,11 @@ export const listTasks = async (
 
 // ─── Get task by ID ────────────────────────────────────────────────
 
-export const getTaskById = async (id: string): Promise<Task> => {
-    const result = await db.select().from(tasks).where(eq(tasks.id, id)).limit(1);
-    const task = result[0];
+export const getTaskById = async (id: string) => {
+    const task = await db.query.tasks.findFirst({
+        where: eq(tasks.id, id),
+        with: { notes: true },
+    });
 
     if (!task) {
         throw notFoundError('Task', id);

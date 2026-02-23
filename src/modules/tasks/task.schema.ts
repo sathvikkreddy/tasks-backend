@@ -18,7 +18,10 @@ export const updateTaskSchema = z.object({
     title: z.string().min(1).max(255).optional(),
     description: z.string().max(2000).nullish(),
     status: z.enum(taskStatusValues).optional(),
-});
+}).refine(
+    (data) => Object.keys(data).length > 0,
+    { message: 'At least one field must be provided' },
+);
 
 export const taskIdParamSchema = z.object({
     id: z.uuid('Invalid task ID format'),

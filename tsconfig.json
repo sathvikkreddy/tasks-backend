@@ -21,6 +21,9 @@
         "noFallthroughCasesInSwitch": true,
         "noUncheckedIndexedAccess": true,
         "exactOptionalPropertyTypes": false,
+        "types": [
+            "bun"
+        ],
         "baseUrl": ".",
         "paths": {
             "@/*": [

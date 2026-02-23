@@ -1,6 +1,6 @@
 import { db } from '@/db/drizzle.js';
 import { tasks } from '@/db/schema.js';
-import { logger } from '@/core/logger.js';
+import { pinoLogger } from '@/core/logger.js';
 import type { InferInsertModel } from 'drizzle-orm';
 
 type NewTask = InferInsertModel<typeof tasks>;
@@ -19,13 +19,13 @@ const sampleTasks: NewTask[] = [
 ];
 
 const seed = async (): Promise<void> => {
-    logger.info('Seeding database...');
+    pinoLogger.info('Seeding database...');
     await db.insert(tasks).values(sampleTasks);
-    logger.info(`Seeded ${sampleTasks.length} tasks.`);
+    pinoLogger.info(`Seeded ${sampleTasks.length} tasks.`);
     process.exit(0);
 };
 
 seed().catch((err: unknown) => {
-    logger.error({ error: err }, 'Seed failed');
+    pinoLogger.error({ error: err }, 'Seed failed');
     process.exit(1);
 });
