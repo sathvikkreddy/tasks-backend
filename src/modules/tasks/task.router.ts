@@ -6,16 +6,14 @@ import {
     taskIdParamSchema,
     listTasksQuerySchema,
 } from '@/modules/tasks/task.schema.js';
-import { parseFilterParams } from '@/core/filters/index.js';
 import * as taskService from '@/modules/tasks/task.service.js';
 
 export const taskRoutes = new Hono();
 
 // ─── List tasks ────────────────────────────────────────────────────
-taskRoutes.get('/', async (c) => {
-    const { filters, rest } = parseFilterParams(c.req.query());
-    const query = listTasksQuerySchema.parse(rest);
-    const result = await taskService.listTasks(query, filters);
+taskRoutes.get('/', zValidator('query', listTasksQuerySchema), async (c) => {
+    const query = c.req.valid('query');
+    const result = await taskService.listTasks(query);
     return c.json({ success: true, data: result });
 });
 

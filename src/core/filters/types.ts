@@ -3,14 +3,6 @@
 export const FILTER_OPERATORS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'like', 'in', 'isNull'] as const;
 export type FilterOperator = (typeof FILTER_OPERATORS)[number];
 
-// ─── Parsed filter from query string ───────────────────────────────
-
-export interface ParsedFilter {
-    field: string;
-    operator: FilterOperator;
-    value: string;
-}
-
 // ─── Filters grouped by field ──────────────────────────────────────
 
 export type FilterMap = Record<string, Partial<Record<FilterOperator, string>>>;
@@ -28,13 +20,23 @@ export const OPERATORS_BY_CATEGORY: Record<ColumnCategory, readonly FilterOperat
     date: ['eq', 'gt', 'gte', 'lt', 'lte'],
 };
 
-// ─── Config for createListSchema ───────────────────────────────────
+// ─── Config for createQuerySchema ──────────────────────────────────
 
-export interface ListSchemaConfig {
+export interface QuerySchemaConfig {
     /** Columns to search across with ?search= (ilike) */
     searchColumns?: string[];
-    /** Columns to exclude from filters */
+    /** Columns to exclude from filters and sortBy */
     omit?: string[];
     /** Max page size */
     maxLimit?: number;
+}
+
+// ─── Validated query output ────────────────────────────────────────
+
+export interface ValidatedQuery {
+    pagination: { page: number; limit: number };
+    sort: { sortBy?: string; sortOrder: 'asc' | 'desc' };
+    search?: string;
+    searchColumns: string[];
+    filters: FilterMap;
 }

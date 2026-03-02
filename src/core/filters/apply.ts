@@ -16,18 +16,15 @@ import {
     type Table,
 } from 'drizzle-orm';
 import type {
-    FilterMap,
     FilterOperator,
     ColumnCategory,
+    ValidatedQuery,
 } from '@/core/filters/types.js';
-import { OPERATORS_BY_CATEGORY } from '@/core/filters/types.js';
-import { badRequestError } from '@/core/error-handler.js';
 
 // ─── Column type detection ─────────────────────────────────────────
 
-export const getColumnCategory = (col: Column): ColumnCategory => {
+const getColumnCategory = (col: Column): ColumnCategory => {
     if (col.enumValues && col.enumValues.length > 0) return 'enum';
-
     switch (col.dataType) {
         case 'string':
             if (col.columnType === 'PgUUID') return 'uuid';
@@ -92,98 +89,43 @@ const applyOperator = (
     }
 };
 
-// ─── Main: apply parsed filters to build WHERE clause ──────────────
+// ─── Main: build WHERE clause from validated query ─────────────────
 
-export interface ApplyFilterOptions {
-    search?: string;
-    searchColumns?: string[];
-    /** Column names to exclude from filtering (e.g. ['createdAt', 'updatedAt']) */
-    omit?: string[];
-}
-
-export const applyFilters = <T extends Table>(
+/**
+ * Converts a validated query's filters + search into a Drizzle WHERE clause.
+ *
+ * All validation (field existence, operator allowlists, value formats) has
+ * already been handled by the Zod schema from `createQuerySchema()`.
+ * This function only performs value coercion and SQL generation.
+ */
+export const buildWhere = <T extends Table>(
     table: T,
-    filterMap: FilterMap,
-    options: ApplyFilterOptions = {},
+    query: ValidatedQuery,
 ): SQL | undefined => {
     const columns = getTableColumns(table) as Record<string, Column>;
-    const omitted = new Set(options.omit ?? []);
     const conditions: SQL[] = [];
-    const errors: string[] = [];
 
-    // Bracket filters: field[op]=value
-    for (const [field, operators] of Object.entries(filterMap)) {
-        if (omitted.has(field)) {
-            errors.push(`Filtering on '${field}' is not allowed`);
-            continue;
-        }
-
+    // Bracket filters → SQL conditions
+    for (const [field, operators] of Object.entries(query.filters)) {
         const col = columns[field];
-        if (!col) {
-            errors.push(`Unknown filter field '${field}'`);
-            continue;
-        }
+        if (!col) continue; // Should not happen after validation
 
         const category = getColumnCategory(col);
-        const allowed = OPERATORS_BY_CATEGORY[category];
 
         for (const [op, rawValue] of Object.entries(operators)) {
-            if (!allowed.includes(op as FilterOperator)) {
-                errors.push(`Operator '${op}' is not allowed on field '${field}' (allowed: ${allowed.join(', ')})`);
-                continue;
-            }
             if (rawValue === undefined) continue;
-
-            // Validate enum values before sending to DB
-            if (category === 'enum' && col.enumValues && col.enumValues.length > 0) {
-                const valuesToCheck = op === 'in'
-                    ? rawValue.split(',').map((v) => v.trim())
-                    : [rawValue];
-                const invalid = valuesToCheck.filter((v) => !col.enumValues!.includes(v));
-                if (invalid.length > 0) {
-                    errors.push(`Invalid value(s) for '${field}': ${invalid.join(', ')} (allowed: ${col.enumValues.join(', ')})`);
-                    continue;
-                }
-            }
-
-            // Validate UUID format before sending to DB
-            if (category === 'uuid') {
-                const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-                const valuesToCheck = op === 'in'
-                    ? rawValue.split(',').map((v) => v.trim())
-                    : [rawValue];
-                const invalid = valuesToCheck.filter((v) => !UUID_REGEX.test(v));
-                if (invalid.length > 0) {
-                    errors.push(`Invalid UUID(s) for '${field}': ${invalid.join(', ')}`);
-                    continue;
-                }
-            }
-
-            // Validate date format before sending to DB
-            if (category === 'date') {
-                const d = new Date(rawValue);
-                if (isNaN(d.getTime())) {
-                    errors.push(`Invalid date for '${field}': ${rawValue}`);
-                    continue;
-                }
-            }
-
             const condition = applyOperator(col, op as FilterOperator, rawValue, category);
             if (condition) conditions.push(condition);
         }
     }
 
-    if (errors.length > 0) {
-        throw badRequestError(`Invalid filters: ${errors.join('; ')}`);
-    }
-
     // Search: ilike OR across configured columns
-    if (options.search && options.searchColumns && options.searchColumns.length > 0) {
+    if (query.search && query.searchColumns && query.searchColumns.length > 0) {
         const searchConditions: SQL[] = [];
-        for (const colName of options.searchColumns) {
+        for (const colName of query.searchColumns) {
             const col = columns[colName];
             if (col) {
-                searchConditions.push(ilike(col, `%${options.search}%`));
+                searchConditions.push(ilike(col, `%${query.search}%`));
             }
         }
         if (searchConditions.length > 0) {

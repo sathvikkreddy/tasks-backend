@@ -7,11 +7,9 @@ import {
     getOffset,
     type PaginatedResult,
 } from '@/core/pagination.js';
-import { applyFilters, type FilterMap } from '@/core/filters/index.js';
+import { buildWhere, type ValidatedQuery } from '@/core/filters/index.js';
 import type { Note } from '@/modules/notes/note.types.js';
 import type { CreateNoteInput, UpdateNoteInput } from '@/modules/notes/note.schema.js';
-import { listNotesQuerySchema } from '@/modules/notes/note.schema.js';
-import type { z } from 'zod';
 
 // ─── Helper: resolve sort column ───────────────────────────────────
 
@@ -24,15 +22,13 @@ const getSortColumn = (sortBy?: string): Column => {
 // ─── List notes ────────────────────────────────────────────────────
 
 export const listNotes = async (
-    query: z.infer<typeof listNotesQuerySchema>,
-    filters: FilterMap = {},
+    query: ValidatedQuery,
 ): Promise<PaginatedResult<Note>> => {
-    const { page, limit, search, sortBy, sortOrder } = query;
+    const { pagination, sort } = query;
+    const { page, limit } = pagination;
+    const { sortBy, sortOrder } = sort;
 
-    const where = applyFilters(notes, filters, {
-        search,
-        searchColumns: ['title', 'description'],
-    });
+    const where = buildWhere(notes, query);
 
     const offset = getOffset({ page, limit });
     const sortCol = getSortColumn(sortBy);

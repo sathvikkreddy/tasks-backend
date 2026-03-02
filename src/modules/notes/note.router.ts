@@ -6,16 +6,14 @@ import {
     noteIdParamSchema,
     listNotesQuerySchema,
 } from '@/modules/notes/note.schema.js';
-import { parseFilterParams } from '@/core/filters/index.js';
 import * as noteService from '@/modules/notes/note.service.js';
 
 export const noteRoutes = new Hono();
 
 // ─── List notes ────────────────────────────────────────────────────
-noteRoutes.get('/', async (c) => {
-    const { filters, rest } = parseFilterParams(c.req.query());
-    const query = listNotesQuerySchema.parse(rest);
-    const result = await noteService.listNotes(query, filters);
+noteRoutes.get('/', zValidator('query', listNotesQuerySchema), async (c) => {
+    const query = c.req.valid('query');
+    const result = await noteService.listNotes(query);
     return c.json({ success: true, data: result });
 });
 

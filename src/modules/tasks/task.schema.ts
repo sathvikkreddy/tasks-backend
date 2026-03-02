@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { tasks } from '@/db/schema.js';
-import { createListSchema } from '@/core/filters/index.js';
+import { createQuerySchema } from '@/core/filters/index.js';
 
 // ─── Task status enum ──────────────────────────────────────────────
 
@@ -29,7 +29,7 @@ export const taskIdParamSchema = z.object({
 
 // ─── List query schema (auto-generated from Drizzle table) ────────
 
-export const listTasksQuerySchema = createListSchema(tasks, {
+export const listTasksQuerySchema = createQuerySchema(tasks, {
     searchColumns: ['title', 'description'],
     omit: ['updatedAt'],
 });

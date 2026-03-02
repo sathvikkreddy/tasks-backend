@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { notes } from '@/db/schema.js';
-import { createListSchema } from '@/core/filters/index.js';
+import { createQuerySchema } from '@/core/filters/index.js';
 
 // ─── Mutation schemas ──────────────────────────────────────────────
 
@@ -24,7 +24,7 @@ export const noteIdParamSchema = z.object({
 
 // ─── List query schema (auto-generated from Drizzle table) ────────
 
-export const listNotesQuerySchema = createListSchema(notes, {
+export const listNotesQuerySchema = createQuerySchema(notes, {
     searchColumns: ['title', 'description'],
     omit: ['updatedAt'],
 });

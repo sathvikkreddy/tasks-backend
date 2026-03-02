@@ -2,6 +2,7 @@ import { tool, zodSchema } from 'ai';
 import { z } from 'zod';
 import { taskStatusValues } from '@/modules/tasks/task.schema.js';
 import * as taskService from '@/modules/tasks/task.service.js';
+import type { ValidatedQuery } from '@/core/filters/index.js';
 
 const listTasksParams = z.object({
     page: z.number().int().positive().default(1).describe('Page number (1-indexed)'),
@@ -30,12 +31,16 @@ export const listTasksTool = tool({
         'List tasks with optional filtering by status and search term. Supports pagination and sorting. Returns paginated results with total count.',
     inputSchema: zodSchema(listTasksParams),
     execute: async (input: z.infer<typeof listTasksParams>) => {
-        const { status, ...query } = input;
-        const filters: Record<string, Partial<Record<string, string>>> = {};
-        if (status) {
-            filters['status'] = { eq: status };
-        }
-        const result = await taskService.listTasks(query, filters);
+        const { status, page, limit, search, sortBy, sortOrder } = input;
+        const query: ValidatedQuery = {
+            pagination: { page, limit },
+            sort: { sortBy, sortOrder },
+            search,
+            searchColumns: ['title', 'description'],
+            filters: status ? { status: { eq: status } } : {},
+        };
+        const result = await taskService.listTasks(query);
         return result;
     },
 });
+

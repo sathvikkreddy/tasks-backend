@@ -7,11 +7,9 @@ import {
     getOffset,
     type PaginatedResult,
 } from '@/core/pagination.js';
-import { applyFilters, type FilterMap } from '@/core/filters/index.js';
+import { buildWhere, type ValidatedQuery } from '@/core/filters/index.js';
 import type { Task } from '@/modules/tasks/task.types.js';
 import type { CreateTaskInput, UpdateTaskInput } from '@/modules/tasks/task.schema.js';
-import { listTasksQuerySchema } from '@/modules/tasks/task.schema.js';
-import type { z } from 'zod';
 
 // ─── Helper: resolve sort column ───────────────────────────────────
 
@@ -24,15 +22,13 @@ const getSortColumn = (sortBy?: string): Column => {
 // ─── List tasks ────────────────────────────────────────────────────
 
 export const listTasks = async (
-    query: z.infer<typeof listTasksQuerySchema>,
-    filters: FilterMap = {},
+    query: ValidatedQuery,
 ): Promise<PaginatedResult<Task>> => {
-    const { page, limit, search, sortBy, sortOrder } = query;
+    const { pagination, sort } = query;
+    const { page, limit } = pagination;
+    const { sortBy, sortOrder } = sort;
 
-    const where = applyFilters(tasks, filters, {
-        search,
-        searchColumns: ['title', 'description'],
-    });
+    const where = buildWhere(tasks, query);
 
     const offset = getOffset({ page, limit });
     const sortCol = getSortColumn(sortBy);
