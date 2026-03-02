@@ -38,6 +38,10 @@ export const listTasksTool = tool({
             search,
             searchColumns: ['title', 'description'],
             filters: status ? { status: { eq: status } } : {},
+            populate: {
+                columns: ['title', 'description', 'status', 'createdAt'],
+                relations: [],
+            },
         };
         const result = await taskService.listTasks(query);
         return result;

@@ -200,8 +200,8 @@ describe('GET /tasks/:id — get by ID', () => {
         createdIds.push(testTaskId);
     });
 
-    test('returns the task with notes', async () => {
-        const res = await api(`/${testTaskId}`);
+    test('returns the task with notes when populated', async () => {
+        const res = await api(`/${testTaskId}?populate=notes`);
         expect(res.status).toBe(200);
         const body = await json(res);
         expect(body.success).toBe(true);
@@ -209,6 +209,15 @@ describe('GET /tasks/:id — get by ID', () => {
         expect(data.id).toBe(testTaskId);
         expect(data.title).toBe('Task for get test');
         expect(Array.isArray(data.notes)).toBe(true);
+    });
+
+    test('returns task without notes by default', async () => {
+        const res = await api(`/${testTaskId}`);
+        expect(res.status).toBe(200);
+        const body = await json(res);
+        const data = body.data as Record<string, unknown>;
+        expect(data.id).toBe(testTaskId);
+        expect(data.notes).toBeUndefined();
     });
 
     test('returns 400 for invalid UUID param', async () => {

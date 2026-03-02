@@ -177,8 +177,8 @@ describe('GET /notes/:id — get by ID', () => {
         createdNoteIds.push(testNoteId);
     });
 
-    test('returns the note with parent task', async () => {
-        const res = await notesApi(`/${testNoteId}`);
+    test('returns the note with parent task when populated', async () => {
+        const res = await notesApi(`/${testNoteId}?populate=task`);
         expect(res.status).toBe(200);
         const body = await json(res);
         expect(body.success).toBe(true);
@@ -186,6 +186,15 @@ describe('GET /notes/:id — get by ID', () => {
         expect(data.id).toBe(testNoteId);
         expect(data.task).toBeDefined();
         expect(data.task.id).toBe(parentTaskId);
+    });
+
+    test('returns note without task by default', async () => {
+        const res = await notesApi(`/${testNoteId}`);
+        expect(res.status).toBe(200);
+        const body = await json(res);
+        const data = body.data as Record<string, unknown>;
+        expect(data.id).toBe(testNoteId);
+        expect(data.task).toBeUndefined();
     });
 
     test('returns 400 for invalid UUID', async () => {

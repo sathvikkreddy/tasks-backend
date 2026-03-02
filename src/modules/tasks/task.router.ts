@@ -21,9 +21,11 @@ taskRoutes.get('/', zValidator('query', listTasksQuerySchema), async (c) => {
 taskRoutes.get(
     '/:id',
     zValidator('param', taskIdParamSchema),
+    zValidator('query', listTasksQuerySchema),
     async (c) => {
         const { id } = c.req.valid('param');
-        const task = await taskService.getTaskById(id);
+        const query = c.req.valid('query');
+        const task = await taskService.getTaskById(id, query.populate);
         return c.json({ success: true, data: task });
     },
 );

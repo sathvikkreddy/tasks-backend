@@ -4,6 +4,7 @@ export {
     type ColumnCategory,
     type QuerySchemaConfig,
     type ValidatedQuery,
+    type PopulateConfig,
     FILTER_OPERATORS,
     OPERATORS_BY_CATEGORY,
 } from '@/core/filters/types.js';

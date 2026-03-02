@@ -10,6 +10,7 @@ const makeQuery = (overrides: Partial<ValidatedQuery> = {}): ValidatedQuery => (
     sort: { sortOrder: 'asc' },
     searchColumns: ['title', 'description'],
     filters: {},
+    populate: { columns: [], relations: [] },
     ...overrides,
 });
 

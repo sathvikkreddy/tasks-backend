@@ -7,8 +7,7 @@ import {
     getOffset,
     type PaginatedResult,
 } from '@/core/pagination.js';
-import { buildWhere, type ValidatedQuery } from '@/core/filters/index.js';
-import type { Task } from '@/modules/tasks/task.types.js';
+import { buildWhere, type ValidatedQuery, type PopulateConfig } from '@/core/filters/index.js';
 import type { CreateTaskInput, UpdateTaskInput } from '@/modules/tasks/task.schema.js';
 
 // ─── Helper: resolve sort column ───────────────────────────────────
@@ -19,43 +18,76 @@ const getSortColumn = (sortBy?: string): Column => {
     return columns[sortBy] ?? tasks.createdAt;
 };
 
+// ─── Helper: build Drizzle columns/with from populate config ───────
+
+const buildPopulateOptions = (populate: PopulateConfig) => {
+    // Columns: always include id, plus requested columns
+    const columnsObj: Record<string, true> = { id: true };
+    for (const col of populate.columns) {
+        columnsObj[col] = true;
+    }
+
+    // Relations
+    const withObj: Record<string, true> = {};
+    for (const rel of populate.relations) {
+        withObj[rel] = true;
+    }
+
+    return {
+        columns: columnsObj,
+        with: Object.keys(withObj).length > 0 ? withObj : undefined,
+    };
+};
+
 // ─── List tasks ────────────────────────────────────────────────────
 
 export const listTasks = async (
     query: ValidatedQuery,
-): Promise<PaginatedResult<Task>> => {
-    const { pagination, sort } = query;
+): Promise<PaginatedResult<Record<string, unknown>>> => {
+    const { pagination, sort, populate } = query;
     const { page, limit } = pagination;
     const { sortBy, sortOrder } = sort;
 
     const where = buildWhere(tasks, query);
-
     const offset = getOffset({ page, limit });
     const sortCol = getSortColumn(sortBy);
     const orderFn = sortOrder === 'desc' ? desc : asc;
 
+    const { columns, with: withRels } = buildPopulateOptions(populate);
+
     const [items, totalResult] = await Promise.all([
-        db
-            .select()
-            .from(tasks)
-            .where(where)
-            .limit(limit)
-            .offset(offset)
-            .orderBy(orderFn(sortCol), tasks.id),
+        db.query.tasks.findMany({
+            columns,
+            with: withRels,
+            where,
+            limit,
+            offset,
+            orderBy: [orderFn(sortCol), tasks.id],
+        }),
         db.select({ total: count() }).from(tasks).where(where),
     ]);
 
     const total = totalResult[0]?.total ?? 0;
-    return buildPaginatedResult(items, total, { page, limit });
+    return buildPaginatedResult(items as Record<string, unknown>[], total, { page, limit });
 };
 
 // ─── Get task by ID ────────────────────────────────────────────────
 
-export const getTaskById = async (id: string) => {
-    const task = await db.query.tasks.findFirst({
+export const getTaskById = async (id: string, populate?: PopulateConfig) => {
+    const options: Parameters<typeof db.query.tasks.findFirst>[0] = {
         where: eq(tasks.id, id),
-        with: { notes: true },
-    });
+    };
+
+    if (populate) {
+        const { columns, with: withRels } = buildPopulateOptions(populate);
+        options.columns = columns;
+        options.with = withRels;
+    } else {
+        // Default: all columns + all relations
+        options.with = { notes: true };
+    }
+
+    const task = await db.query.tasks.findFirst(options);
 
     if (!task) {
         throw notFoundError('Task', id);
@@ -66,7 +98,7 @@ export const getTaskById = async (id: string) => {
 
 // ─── Create task ───────────────────────────────────────────────────
 
-export const createTask = async (input: CreateTaskInput): Promise<Task> => {
+export const createTask = async (input: CreateTaskInput) => {
     const result = await db.insert(tasks).values(input).returning();
     const task = result[0];
 
@@ -82,7 +114,7 @@ export const createTask = async (input: CreateTaskInput): Promise<Task> => {
 export const updateTask = async (
     id: string,
     input: UpdateTaskInput,
-): Promise<Task> => {
+) => {
     await getTaskById(id);
 
     const result = await db
@@ -101,7 +133,7 @@ export const updateTask = async (
 
 // ─── Delete task ───────────────────────────────────────────────────
 
-export const deleteTask = async (id: string): Promise<Task> => {
+export const deleteTask = async (id: string) => {
     await getTaskById(id);
 
     const result = await db.delete(tasks).where(eq(tasks.id, id)).returning();

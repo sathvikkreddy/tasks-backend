@@ -32,6 +32,7 @@ export const taskIdParamSchema = z.object({
 export const listTasksQuerySchema = createQuerySchema(tasks, {
     searchColumns: ['title', 'description'],
     omit: ['updatedAt'],
+    hidden: ['updatedAt'],
 });
 
 // ─── Types ─────────────────────────────────────────────────────────

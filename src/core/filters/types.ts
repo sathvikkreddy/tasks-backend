@@ -27,11 +27,20 @@ export interface QuerySchemaConfig {
     searchColumns?: string[];
     /** Columns to exclude from filters and sortBy */
     omit?: string[];
+    /** Columns that are never returned (excluded from populate) */
+    hidden?: string[];
     /** Max page size */
     maxLimit?: number;
 }
 
 // ─── Validated query output ────────────────────────────────────────
+
+export interface PopulateConfig {
+    /** Column names to include in the response */
+    columns: string[];
+    /** Relation names to include in the response */
+    relations: string[];
+}
 
 export interface ValidatedQuery {
     pagination: { page: number; limit: number };
@@ -39,4 +48,5 @@ export interface ValidatedQuery {
     search?: string;
     searchColumns: string[];
     filters: FilterMap;
+    populate: PopulateConfig;
 }

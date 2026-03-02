@@ -8,8 +8,10 @@ import {
     type FilterMap,
     type QuerySchemaConfig,
     type ValidatedQuery,
+    type PopulateConfig,
     type ColumnCategory,
 } from '@/core/filters/types.js';
+import { getRelationNames as getRelationNamesFromTable } from '@/db/utils.js';
 
 // ─── Column type detection (reused from apply.ts → here for schema) ─
 
@@ -121,20 +123,16 @@ const buildColumnFilterSchema = (col: Column, field: string): z.ZodType | null =
  * Creates a unified Zod query schema from a Drizzle table.
  *
  * Handles everything in one pipeline:
- * 1. Preprocess: parse bracket filter keys from flat query params
- * 2. Validate: pagination, sort, search, and per-column filters
+ * 1. Preprocess: parse bracket filter keys + populate from flat query params
+ * 2. Validate: pagination, sort, search, per-column filters, and populate
  *
  * Usage:
  * ```ts
  * export const listTasksQuerySchema = createQuerySchema(tasks, {
  *   searchColumns: ['title', 'description'],
  *   omit: ['updatedAt'],
- * });
- *
- * // In route:
- * taskRoutes.get('/', zValidator('query', listTasksQuerySchema), async (c) => {
- *   const query = c.req.valid('query');
- *   const result = await taskService.listTasks(query);
+ *   hidden: ['updatedAt'],
+ *   relationNames: ['notes'],
  * });
  * ```
  */
@@ -142,10 +140,27 @@ export const createQuerySchema = <T extends Table>(
     table: T,
     config: QuerySchemaConfig = {},
 ) => {
-    const { omit = [], maxLimit = 100, searchColumns = [] } = config;
+    const {
+        omit = [],
+        hidden = [],
+        maxLimit = 100,
+        searchColumns = [],
+    } = config;
+
+    // Auto-derive relation names from the table
+    const relationNames = getRelationNamesFromTable(table);
+
     const columns = getTableColumns(table) as Record<string, Column>;
     const columnNames = Object.keys(columns).filter((name) => !omit.includes(name));
     const omitted = new Set(omit);
+    const hiddenSet = new Set(hidden);
+
+    // Populatable columns: all columns except 'id' (always included) and hidden
+    const populatableColumns = Object.keys(columns).filter(
+        (name) => name !== 'id' && !hiddenSet.has(name),
+    );
+    // All valid populate values: columns + relations
+    const allPopulateValues = [...populatableColumns, ...relationNames];
 
     // Build per-column filter schemas
     const filterShape: Record<string, z.ZodType> = {};
@@ -163,6 +178,12 @@ export const createQuerySchema = <T extends Table>(
         ? z.enum(columnNames as [string, ...string[]]).optional()
         : z.string().optional();
 
+    // Populate schema: validate each item against allowed values
+    const populateSchema = z.object({
+        columns: z.array(z.string()),
+        relations: z.array(z.string()),
+    }).optional().default({ columns: populatableColumns, relations: [] });
+
     // Inner validated schema (after preprocessing)
     const validatedSchema = z.object({
         pagination: z.object({
@@ -176,6 +197,7 @@ export const createQuerySchema = <T extends Table>(
         search: z.string().max(200).optional(),
         searchColumns: z.array(z.string()).optional().default(searchColumns),
         filters: filtersSchema,
+        populate: populateSchema,
     });
 
     // Preprocess: transform flat query params into structured object
@@ -190,6 +212,7 @@ export const createQuerySchema = <T extends Table>(
         const pagination: Record<string, unknown> = {};
         const sort: Record<string, unknown> = {};
         let search: string | undefined;
+        let populate: PopulateConfig | undefined;
 
         for (const [key, rawValue] of Object.entries(raw)) {
             // Reserved pagination/sort/search params
@@ -203,6 +226,47 @@ export const createQuerySchema = <T extends Table>(
             }
             if (key === 'search') {
                 search = typeof rawValue === 'string' ? rawValue : String(rawValue);
+                continue;
+            }
+
+            // Parse populate param
+            if (key === 'populate') {
+                const populateRaw = typeof rawValue === 'string' ? rawValue : String(rawValue);
+
+                if (populateRaw === '*') {
+                    // Wildcard: all non-hidden columns + all relations
+                    populate = {
+                        columns: populatableColumns,
+                        relations: [...relationNames],
+                    };
+                } else {
+                    // Comma-separated list
+                    const values = populateRaw.split(',').map((v) => v.trim()).filter(Boolean);
+                    const cols: string[] = [];
+                    const rels: string[] = [];
+                    const invalid: string[] = [];
+
+                    for (const val of values) {
+                        if (populatableColumns.includes(val)) {
+                            cols.push(val);
+                        } else if (relationNames.includes(val)) {
+                            rels.push(val);
+                        } else {
+                            invalid.push(val);
+                        }
+                    }
+
+                    if (invalid.length > 0) {
+                        // Pass through as-is; validation will catch via superRefine
+                        populate = { columns: invalid, relations: [] };
+                    } else {
+                        // If only relations requested (no columns), include all non-hidden columns too
+                        const finalCols = cols.length === 0 && rels.length > 0
+                            ? populatableColumns
+                            : cols;
+                        populate = { columns: finalCols, relations: rels };
+                    }
+                }
                 continue;
             }
 
@@ -223,12 +287,27 @@ export const createQuerySchema = <T extends Table>(
             filters[field]![op as FilterOperator] = value;
         }
 
-        return { pagination, sort, search, searchColumns, filters };
-    }, validatedSchema).transform((val): ValidatedQuery => ({
+        return { pagination, sort, search, searchColumns, filters, populate };
+    }, validatedSchema).superRefine((val, ctx) => {
+        // Validate populate values against allowed set
+        if (val.populate) {
+            const allCols = val.populate.columns;
+            for (const col of allCols) {
+                if (!populatableColumns.includes(col) && !relationNames.includes(col)) {
+                    ctx.addIssue({
+                        code: 'custom',
+                        message: `Invalid populate value '${col}' (allowed: ${allPopulateValues.join(', ')})`,
+                        path: ['populate'],
+                    });
+                }
+            }
+        }
+    }).transform((val): ValidatedQuery => ({
         pagination: val.pagination,
         sort: val.sort,
         search: val.search,
         searchColumns: val.searchColumns,
         filters: val.filters as FilterMap,
+        populate: val.populate as PopulateConfig,
     }));
 };

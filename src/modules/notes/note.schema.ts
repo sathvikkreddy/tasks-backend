@@ -27,6 +27,7 @@ export const noteIdParamSchema = z.object({
 export const listNotesQuerySchema = createQuerySchema(notes, {
     searchColumns: ['title', 'description'],
     omit: ['updatedAt'],
+    hidden: ['updatedAt'],
 });
 
 // ─── Types ─────────────────────────────────────────────────────────

@@ -21,9 +21,11 @@ noteRoutes.get('/', zValidator('query', listNotesQuerySchema), async (c) => {
 noteRoutes.get(
     '/:id',
     zValidator('param', noteIdParamSchema),
+    zValidator('query', listNotesQuerySchema),
     async (c) => {
         const { id } = c.req.valid('param');
-        const note = await noteService.getNoteById(id);
+        const query = c.req.valid('query');
+        const note = await noteService.getNoteById(id, query.populate);
         return c.json({ success: true, data: note });
     },
 );
