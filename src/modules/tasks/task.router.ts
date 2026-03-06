@@ -5,6 +5,7 @@ import {
     updateTaskSchema,
     taskIdParamSchema,
     listTasksQuerySchema,
+    populateTasksSchema,
 } from '@/modules/tasks/task.schema.js';
 import * as taskService from '@/modules/tasks/task.service.js';
 
@@ -21,11 +22,11 @@ taskRoutes.get('/', zValidator('query', listTasksQuerySchema), async (c) => {
 taskRoutes.get(
     '/:id',
     zValidator('param', taskIdParamSchema),
-    zValidator('query', listTasksQuerySchema),
+    zValidator('query', populateTasksSchema),
     async (c) => {
         const { id } = c.req.valid('param');
-        const query = c.req.valid('query');
-        const task = await taskService.getTaskById(id, query.populate);
+        const { populate } = c.req.valid('query');
+        const task = await taskService.getTaskById(id, populate);
         return c.json({ success: true, data: task });
     },
 );

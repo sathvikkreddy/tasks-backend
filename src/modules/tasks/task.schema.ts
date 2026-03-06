@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { tasks } from '@/db/schema.js';
-import { createQuerySchema } from '@/core/filters/index.js';
+import { createQuerySchema, createPopulateSchema } from '@/core/filters/index.js';
 
 // ─── Task status enum ──────────────────────────────────────────────
 
@@ -32,6 +32,10 @@ export const taskIdParamSchema = z.object({
 export const listTasksQuerySchema = createQuerySchema(tasks, {
     searchColumns: ['title', 'description'],
     omit: ['updatedAt'],
+    hidden: ['updatedAt'],
+});
+
+export const populateTasksSchema = createPopulateSchema(tasks, {
     hidden: ['updatedAt'],
 });
 

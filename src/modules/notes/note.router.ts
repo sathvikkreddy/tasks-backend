@@ -5,6 +5,7 @@ import {
     updateNoteSchema,
     noteIdParamSchema,
     listNotesQuerySchema,
+    populateNotesSchema,
 } from '@/modules/notes/note.schema.js';
 import * as noteService from '@/modules/notes/note.service.js';
 
@@ -21,11 +22,11 @@ noteRoutes.get('/', zValidator('query', listNotesQuerySchema), async (c) => {
 noteRoutes.get(
     '/:id',
     zValidator('param', noteIdParamSchema),
-    zValidator('query', listNotesQuerySchema),
+    zValidator('query', populateNotesSchema),
     async (c) => {
         const { id } = c.req.valid('param');
-        const query = c.req.valid('query');
-        const note = await noteService.getNoteById(id, query.populate);
+        const { populate } = c.req.valid('query');
+        const note = await noteService.getNoteById(id, populate);
         return c.json({ success: true, data: note });
     },
 );

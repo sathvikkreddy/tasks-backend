@@ -8,6 +8,7 @@ import { AppError } from '@/core/error-handler.js';
 import { pinoLogger } from '@/core/logger.js';
 import { taskRoutes } from '@/modules/tasks/task.router.js';
 import { noteRoutes } from '@/modules/notes/note.router.js';
+import { tagRoutes } from '@/modules/tags/tag.router.js';
 
 export const createApp = () => {
     const app = new Hono();
@@ -32,6 +33,7 @@ export const createApp = () => {
     // ─── API routes ─────────────────────────────────────────────────
     app.route('/api/v1/tasks', taskRoutes);
     app.route('/api/v1/notes', noteRoutes);
+    app.route('/api/v1/tags', tagRoutes);
 
     // ─── 404 handler ────────────────────────────────────────────────
     app.notFound((c) =>

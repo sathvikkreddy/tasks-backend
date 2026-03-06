@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { notes } from '@/db/schema.js';
-import { createQuerySchema } from '@/core/filters/index.js';
+import { createQuerySchema, createPopulateSchema } from '@/core/filters/index.js';
 
 // ─── Mutation schemas ──────────────────────────────────────────────
 
@@ -27,6 +27,10 @@ export const noteIdParamSchema = z.object({
 export const listNotesQuerySchema = createQuerySchema(notes, {
     searchColumns: ['title', 'description'],
     omit: ['updatedAt'],
+    hidden: ['updatedAt'],
+});
+
+export const populateNotesSchema = createPopulateSchema(notes, {
     hidden: ['updatedAt'],
 });
 
