@@ -33,6 +33,11 @@ export interface QuerySchemaConfig {
     maxLimit?: number;
 }
 
+export interface PopulateSchemaConfig {
+    /** Columns that are never returned (excluded from populate) */
+    hidden?: string[];
+}
+
 // ─── Validated query output ────────────────────────────────────────
 
 export interface PopulateConfig {

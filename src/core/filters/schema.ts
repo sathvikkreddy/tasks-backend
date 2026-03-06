@@ -7,6 +7,7 @@ import {
     type FilterOperator,
     type FilterMap,
     type QuerySchemaConfig,
+    type PopulateSchemaConfig,
     type ValidatedQuery,
     type PopulateConfig,
     type ColumnCategory,
@@ -308,6 +309,98 @@ export const createQuerySchema = <T extends Table>(
         search: val.search,
         searchColumns: val.searchColumns,
         filters: val.filters as FilterMap,
+        populate: val.populate as PopulateConfig,
+    }));
+};
+
+// ─── Populate-only schema (for get-by-id endpoints) ────────────────
+
+/**
+ * Creates a Zod schema that only parses `?populate=...` from query params.
+ * Use this for get-by-id endpoints that don't need pagination/sort/filters.
+ *
+ * ```ts
+ * export const populateTasksSchema = createPopulateSchema(tasks, {
+ *   hidden: ['updatedAt'],
+ * });
+ * ```
+ */
+export const createPopulateSchema = <T extends Table>(
+    table: T,
+    config: PopulateSchemaConfig = {},
+) => {
+    const { hidden = [] } = config;
+    const columns = getTableColumns(table) as Record<string, Column>;
+    const hiddenSet = new Set(hidden);
+    const relationNames = getRelationNamesFromTable(table);
+
+    const populatableColumns = Object.keys(columns).filter(
+        (name) => name !== 'id' && !hiddenSet.has(name),
+    );
+    const allPopulateValues = [...populatableColumns, ...relationNames];
+
+    return z.preprocess((rawInput: unknown): unknown => {
+        if (typeof rawInput !== 'object' || rawInput === null) {
+            return { populate: undefined };
+        }
+
+        const raw = rawInput as Record<string, unknown>;
+        const populateRaw = raw['populate'];
+
+        if (!populateRaw || typeof populateRaw !== 'string') {
+            return { populate: undefined };
+        }
+
+        if (populateRaw === '*') {
+            return {
+                populate: {
+                    columns: populatableColumns,
+                    relations: [...relationNames],
+                },
+            };
+        }
+
+        const values = populateRaw.split(',').map((v) => v.trim()).filter(Boolean);
+        const cols: string[] = [];
+        const rels: string[] = [];
+        const invalid: string[] = [];
+
+        for (const val of values) {
+            if (populatableColumns.includes(val)) {
+                cols.push(val);
+            } else if (relationNames.includes(val)) {
+                rels.push(val);
+            } else {
+                invalid.push(val);
+            }
+        }
+
+        if (invalid.length > 0) {
+            return { populate: { columns: invalid, relations: [] } };
+        }
+
+        const finalCols = cols.length === 0 && rels.length > 0
+            ? populatableColumns
+            : cols;
+        return { populate: { columns: finalCols, relations: rels } };
+    }, z.object({
+        populate: z.object({
+            columns: z.array(z.string()),
+            relations: z.array(z.string()),
+        }).optional().default({ columns: populatableColumns, relations: [] }),
+    })).superRefine((val, ctx) => {
+        if (val.populate) {
+            for (const col of val.populate.columns) {
+                if (!populatableColumns.includes(col) && !relationNames.includes(col)) {
+                    ctx.addIssue({
+                        code: 'custom',
+                        message: `Invalid populate value '${col}' (allowed: ${allPopulateValues.join(', ')})`,
+                        path: ['populate'],
+                    });
+                }
+            }
+        }
+    }).transform((val) => ({
         populate: val.populate as PopulateConfig,
     }));
 };
